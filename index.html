@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>小四平面圖形拼砌自學站｜4S2 圖形的分割和拼砌</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background-color: #FDFBF7;
+      color: #2D3748;
+      overflow-x: hidden;
+      touch-action: pan-y;
+    }
+    #workspace-svg {
+      touch-action: none;
+      cursor: default;
+    }
+    .piece-group {
+      cursor: grab;
+      transition: filter 0.15s ease;
+    }
+    .piece-group:active {
+      cursor: grabbing;
+    }
+    .piece-selected polygon,
+    .piece-selected path,
+    .piece-selected rect {
+      stroke: #2563EB !important;
+      stroke-width: 3.5px !important;
+      filter: drop-shadow(0 6px 12px rgba(37, 99, 235, 0.35));
+    }
+    .snap-flash {
+      animation: snapPulse 0.35s ease-out;
+    }
+    @keyframes snapPulse {
+      0% { filter: drop-shadow(0 0 0 rgba(16, 185, 129, 0)); }
+      50% { filter: drop-shadow(0 0 14px rgba(16, 185, 129, 0.9)); }
+      100% { filter: drop-shadow(0 0 0 rgba(16, 185, 129, 0)); }
+    }
+    .btn-tool {
+      transition: all 0.12s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .btn-tool:active:not(:disabled) {
+      transform: scale(0.94);
+    }
+    .confetti-piece {
+      position: fixed;
+      width: 10px;
+      height: 10px;
+      z-index: 9999;
+      pointer-events: none;
+      animation: confettiFall 2.6s ease-out forwards;
+    }
+    @keyframes confettiFall {
+      0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 頂部導航列 -->
+  <header class="bg-white border-b-2 border-amber-200 shadow-sm sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <!-- 標題區 -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-md font-black text-xl">
+          拼
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-black text-amber-900 tracking-tight leading-tight">
+            小四平面圖形拼砌自學站
+          </h1>
+          <p class="text-xs text-amber-700 font-medium">學習單位 4S2：圖形的分割和拼砌（平行四邊形）</p>
+        </div>
+      </div>
+
+      <!-- 關卡切換按鈕 -->
+      <nav class="flex items-center gap-1.5 sm:gap-2 flex-wrap" aria-label="關卡導航">
+        <button id="nav-lvl-1" onclick="switchLevel(1)" class="lvl-tab px-3 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-1.5 border-2 transition-all bg-amber-500 text-white border-amber-600 shadow">
+          <span>第 1 關（題 8）</span>
+          <span id="star-1" class="text-amber-200">☆</span>
+        </button>
+        <button id="nav-lvl-2" onclick="switchLevel(2)" class="lvl-tab px-3 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-1.5 border-2 transition-all bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100">
+          <span>第 2 關（題 9）</span>
+          <span id="star-2" class="text-gray-400">☆</span>
+        </button>
+        <button id="nav-lvl-3" onclick="switchLevel(3)" class="lvl-tab px-3 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-1.5 border-2 transition-all bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100">
+          <span>第 3 關（題 11）</span>
+          <span id="star-3" class="text-gray-400">☆</span>
+        </button>
+      </nav>
+
+      <!-- 音效開關 -->
+      <button id="btn-sound" onclick="toggleSound()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm flex items-center gap-1 border border-slate-300" title="開關音效">
+        <span id="sound-icon">🔊</span>
+        <span class="hidden sm:inline" id="sound-label">音效開</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 主內容區 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 flex flex-col gap-3">
+
+    <!-- 題目說明卡片 -->
+    <section class="bg-white rounded-2xl border-2 border-amber-200 p-3.5 sm:p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div class="flex-1">
+        <div class="flex items-center gap-2 mb-1">
+          <span id="q-badge" class="px-2.5 py-0.5 rounded-lg bg-amber-100 text-amber-800 font-black text-xs sm:text-sm">題目 8</span>
+          <span id="q-subtitle" class="text-xs sm:text-sm font-bold text-emerald-700">動手拼一拼，再選出正確圖形！</span>
+        </div>
+        <p id="q-text" class="text-base sm:text-lg font-bold text-slate-800 leading-relaxed">
+          智明選取了以上的其中三個圖形，拼砌出一個平行四邊形。把智明選取的圖形圈出來。
+        </p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="showHint()" class="btn-tool px-4 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-sm border-2 border-amber-300 flex items-center gap-1.5 shadow-sm">
+          <span>💡</span>
+          <span>提示一下</span>
+        </button>
+        <button onclick="resetCurrentLevel()" class="btn-tool px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm border-2 border-slate-300 flex items-center gap-1.5 shadow-sm">
+          <span>🔄</span>
+          <span>全部重設</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 提示訊息橫幅（預設隱藏） -->
+    <div id="hint-banner" class="hidden bg-amber-50 border-2 border-amber-400 rounded-2xl p-3.5 flex items-start justify-between gap-3 shadow-sm">
+      <div class="flex items-start gap-2.5">
+        <span class="text-2xl">💡</span>
+        <div>
+          <p class="font-black text-amber-900 text-sm sm:text-base" id="hint-title">思考小貼士</p>
+          <p class="text-amber-800 text-sm sm:text-base mt-0.5" id="hint-content"></p>
+        </div>
+      </div>
+      <button onclick="hideHint()" class="text-amber-700 hover:text-amber-900 font-bold px-2 py-1 rounded-lg">✕</button>
+    </div>
+
+    <!-- 操作工具列 -->
+    <section class="bg-white rounded-2xl border-2 border-sky-200 p-2.5 sm:p-3 shadow-sm flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <span id="selected-indicator" class="px-3 py-1.5 rounded-xl bg-sky-50 text-sky-800 font-bold text-xs sm:text-sm border border-sky-200">
+          👆 請先點選一個圖形
+        </span>
+
+        <button id="btn-rot-left" onclick="transformSelected('rotate', -45)" disabled class="btn-tool px-3 py-2 rounded-xl bg-sky-500 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-xs sm:text-sm flex items-center gap-1 shadow-sm">
+          <span>↺</span>
+          <span id="lbl-rot-left">向左轉 45°</span>
+        </button>
+
+        <button id="btn-rot-right" onclick="transformSelected('rotate', 45)" disabled class="btn-tool px-3 py-2 rounded-xl bg-sky-500 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-xs sm:text-sm flex items-center gap-1 shadow-sm">
+          <span>↻</span>
+          <span id="lbl-rot-right">向右轉 45°</span>
+        </button>
+
+        <button id="btn-rot-180" onclick="transformSelected('rotate', 180)" disabled class="btn-tool px-3 py-2 rounded-xl bg-indigo-500 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-xs sm:text-sm flex items-center gap-1 shadow-sm">
+          <span>🔁</span>
+          <span>旋轉 180°</span>
+        </button>
+
+        <button id="btn-flip-h" onclick="transformSelected('flipH')" disabled class="btn-tool px-3 py-2 rounded-xl bg-teal-500 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-xs sm:text-sm flex items-center gap-1 shadow-sm">
+          <span>⇄</span>
+          <span>左右反轉</span>
+        </button>
+
+        <button id="btn-flip-v" onclick="transformSelected('flipV')" disabled class="btn-tool px-3 py-2 rounded-xl bg-teal-600 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-xs sm:text-sm flex items-center gap-1 shadow-sm">
+          <span>⇅</span>
+          <span>上下反轉</span>
+        </button>
+      </div>
+
+      <!-- 智能磁吸開關 -->
+      <div class="flex items-center gap-2">
+        <button id="btn-snap" onclick="toggleSnap()" class="px-3 py-2 rounded-xl bg-emerald-100 text-emerald-900 border-2 border-emerald-400 font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-sm">
+          <span>🧲</span>
+          <span id="snap-status">智能磁吸：開啟</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 互動畫布工作區 -->
+    <section class="relative bg-white rounded-2xl border-2 border-slate-200 shadow-inner overflow-hidden flex-1 min-h-[380px] sm:min-h-[440px]">
+      <svg id="workspace-svg" viewBox="0 0 1000 480" preserveAspectRatio="xMidYMid meet" class="w-full h-full block"></svg>
+
+      <!-- 畫布角落操作小提示 -->
+      <div class="absolute bottom-2.5 left-3 bg-white/90 backdrop-blur-sm px-3 py-1 rounded-lg border border-slate-200 text-xs text-slate-600 pointer-events-none">
+        💡 拖拉圖形移動（靠近邊線或格點會自動磁吸對齊）｜雙擊圖形可快速旋轉
+      </div>
+    </section>
+
+    <!-- 關卡專屬作答與提交區 -->
+    <section id="answer-panel" class="bg-white rounded-2xl border-2 border-emerald-200 p-4 shadow-sm">
+      <!-- 動態填入對應關卡的作答介面 -->
+    </section>
+
+  </main>
+
+  <!-- 過關與解題小錦囊彈窗 -->
+  <div id="success-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl border-4 border-amber-400 max-w-lg w-full p-6 shadow-2xl transform transition-all">
+      <div class="text-center">
+        <div class="w-16 h-16 rounded-full bg-amber-100 text-amber-500 flex items-center justify-center text-4xl mx-auto mb-3 shadow-inner">
+          🌟
+        </div>
+        <h2 id="modal-title" class="text-2xl font-black text-slate-800 mb-1">太棒了！你成功了！</h2>
+        <p id="modal-subtitle" class="text-sm font-bold text-emerald-600 mb-4">獲得過關星星 ★</p>
+      </div>
+
+      <div class="bg-amber-50 rounded-2xl border-2 border-amber-200 p-4 mb-5">
+        <h3 class="font-black text-amber-900 text-base mb-1.5 flex items-center gap-1.5">
+          <span>📖</span>
+          <span>解題小錦囊（數學原理）</span>
+        </h3>
+        <p id="modal-explanation" class="text-slate-700 text-sm sm:text-base leading-relaxed"></p>
+      </div>
+
+      <div class="flex items-center justify-center gap-3">
+        <button onclick="closeModal()" class="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm sm:text-base">
+          繼續在畫布探索
+        </button>
+        <button id="modal-next-btn" onclick="goNextLevel()" class="px-6 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-sm sm:text-base shadow-md">
+          挑戰下一關 ➔
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 溫馨提示訊息框（取代 alert） -->
+  <div id="toast-box" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-800 text-white px-5 py-3 rounded-2xl shadow-xl font-bold text-sm sm:text-base z-50 hidden items-center gap-2 transition-opacity">
+    <span id="toast-icon">💬</span>
+    <span id="toast-msg"></span>
+  </div>
+
+  <script>
+    /**
+     * ============================================================
+     * 小四平面圖形拼砌自學站 - 核心邏輯與幾何引擎
+     * ============================================================
+     */
+
+    // --- 狀態管理 ---
+    const state = {
+      currentLevel: 1,
+      completed: { 1: false, 2: false, 3: false },
+      soundEnabled: true,
+      snapEnabled: true,
+      hintStep: 0,
+      selectedPieceId: null,
+      pieces: [],
+      dragging: null,
+      // 第 1 關圈選狀態
+      lvl1SelectedChoices: new Set(),
+      // 第 3 關已發現的拼法組合
+      lvl3FoundCombos: new Set()
+    };
+
+    // --- Web Audio API 音效合成器 ---
+    let audioCtx = null;
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playSound(type) {
+      if (!state.soundEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+
+      const now = audioCtx.currentTime;
+      if (type === 'snap') {
+        // 清脆磁吸聲
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(880, now + 0.06);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.07);
+      } else if (type === 'rotate') {
+        // 輕快轉動聲
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(340, now);
+        osc.frequency.exponentialRampToValueAtTime(460, now + 0.08);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      } else if (type === 'win') {
+        // 歡呼和弦音效
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        notes.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+          gain.gain.setValueAtTime(0.2, now + idx * 0.09);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.45);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + idx * 0.09);
+          osc.stop(now + idx * 0.09 + 0.46);
+        });
+      } else if (type === 'error') {
+        // 溫和提示音
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(260, now);
+        osc.frequency.linearRampToValueAtTime(210, now + 0.18);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.21);
+      }
+    }
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      document.getElementById('sound-icon').textContent = state.soundEnabled ? '🔊' : '🔇';
+      document.getElementById('sound-label').textContent = state.soundEnabled ? '音效開' : '靜音';
+      if (state.soundEnabled) playSound('snap');
+    }
+
+    function toggleSnap() {
+      state.snapEnabled = !state.snapEnabled;
+      const btn = document.getElementById('btn-snap');
+      const lbl = document.getElementById('snap-status');
+      if (state.snapEnabled) {
+        btn.className = 'px-3 py-2 rounded-xl bg-emerald-100 text-emerald-900 border-2 border-emerald-400 font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-sm';
+        lbl.textContent = '智能磁吸：開啟';
+        playSound('snap');
+      } else {
+        btn.className = 'px-3 py-2 rounded-xl bg-slate-100 text-slate-600 border-2 border-slate-300 font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-sm';
+        lbl.textContent = '智能磁吸：關閉';
+      }
+    }
+
+    // --- 幾何變換與頂點計算工具 ---
+    // 每個圖形以局部座標 localPoints (相對於質心/原點) 定義
+    // 變換順序：先 scaleX / scaleY 翻轉，再旋轉 rotation (度)，最後平移 (x, y)
+    function getTransformedVertices(piece) {
+      const rad = (piece.rotation * Math.PI) / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      return piece.localPoints.map(([lx, ly]) => {
+        const sx = lx * piece.scaleX;
+        const sy = ly * piece.scaleY;
+        const rx = sx * cos - sy * sin;
+        const ry = sx * sin + sy * cos;
+        return [piece.x + rx, piece.y + ry];
+      });
+    }
+
+    function getPolygonCentroid(points) {
+      let cx = 0, cy = 0;
+      points.forEach(([x, y]) => { cx += x; cy += y; });
+      return [cx / points.length, cy / points.length];
+    }
+
+    // 計算多邊形面積（鞋帶公式）
+    function polygonArea(pts) {
+      let area = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const [x1, y1] = pts[i];
+        const [x2, y2] = pts[(i + 1) % pts.length];
+        area += x1 * y2 - x2 * y1;
+      }
+      return Math.abs(area) / 2;
+    }
+
+    // 點是否在多邊形內（含邊界容差）
+    function isPointInPolygon(px, py, poly) {
+      let inside = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [xi, yi] = poly[i];
+        const [xj, yj] = poly[j];
+        const intersect = ((yi > py) !== (yj > py)) &&
+          (px < ((xj - xi) * (py - yi)) / (yj - yi + 1e-12) + xi);
+        if (intersect) inside = !inside;
+      }
+      return inside;
+    }
+
+    // 線段相交檢測（嚴格內部相交，排除僅邊界接觸）
+    function segmentsStrictlyIntersect(a, b, c, d) {
+      const ccw = (p1, p2, p3) => (p3[1] - p1[1]) * (p2[0] - p1[0]) - (p2[1] - p1[1]) * (p3[0] - p1[0]);
+      const d1 = ccw(a, b, c);
+      const d2 = ccw(a, b, d);
+      const d3 = ccw(c, d, a);
+      const d4 = ccw(c, d, b);
+      const eps = 3.5; // 容許微小貼合誤差
+      if (((d1 > eps && d2 < -eps) || (d1 < -eps && d2 > eps)) &&
+          ((d3 > eps && d4 < -eps) || (d3 < -eps && d4 > eps))) {
+        return true;
+      }
+      return false;
+    }
+
+    // 檢測兩個多邊形是否重疊（允許邊界相貼）
+    function polygonsOverlap(poly1, poly2) {
+      // 1. 檢查邊是否嚴格交叉
+      for (let i = 0; i < poly1.length; i++) {
+        const a = poly1[i], b = poly1[(i + 1) % poly1.length];
+        for (let j = 0; j < poly2.length; j++) {
+          const c = poly2[j], d = poly2[(j + 1) % poly2.length];
+          if (segmentsStrictlyIntersect(a, b, c, d)) return true;
+        }
+      }
+      // 2. 檢查質心或邊中點是否嚴格在對方內部
+      const c1 = getPolygonCentroid(poly1);
+      const c2 = getPolygonCentroid(poly2);
+      // 稍微向內縮一點點測試，避免邊界誤判
+      const shrink1 = poly1.map(([x, y]) => [x * 0.92 + c1[0] * 0.08, y * 0.92 + c1[1] * 0.08]);
+      const shrink2 = poly2.map(([x, y]) => [x * 0.92 + c2[0] * 0.08, y * 0.92 + c2[1] * 0.08]);
+      for (const [px, py] of shrink1) {
+        if (isPointInPolygon(px, py, poly2)) return true;
+      }
+      for (const [px, py] of shrink2) {
+        if (isPointInPolygon(px, py, poly1)) return true;
+      }
+      return false;
+    }
+
+    // --- 各關卡資料與幾何定義 ---
+
+    // 第 1 關（題 8）：4 個圖形 + 右側拼圖工作區
+    // 比例：單位 U = 36px
+    // 1. 啡黃色直角三角形：底 3U (108px)，高 4U (144px)，直角在左下
+    // 2. 鮮黃色長方形：闊 3U (108px)，高 4U (144px)
+    // 3. 綠色等腰鈍角三角形：底 6U (216px)，高 2.5U (90px)
+    // 4. 紫紅色直角三角形：底 3U (108px)，高 4U (144px)，直角在左下
+    function createLevel1Pieces() {
+      const U = 36;
+      const makeRightTri = (id, label, color, x, y) => {
+        // 局部原點設於質心
+        const pts = [[0, 0], [3 * U, 0], [0, -4 * U]];
+        const [cx, cy] = getPolygonCentroid(pts);
+        return {
+          id, label, color, stroke: '#1E293B',
+          localPoints: pts.map(([px, py]) => [px - cx, py - cy]),
+          x, y, rotation: 0, scaleX: 1, scaleY: 1,
+          initX: x, initY: y
+        };
+      };
+      const makeRect = (id, label, color, x, y) => {
+        const w = 3 * U, h = 4 * U;
+        return {
+          id, label, color, stroke: '#1E293B',
+          localPoints: [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]],
+          x, y, rotation: 0, scaleX: 1, scaleY: 1,
+          initX: x, initY: y
+        };
+      };
+      const makeGreenTri = (id, label, color, x, y) => {
+        const pts = [[0, 0], [6 * U, 0], [3 * U, -2.5 * U]];
+        const [cx, cy] = getPolygonCentroid(pts);
+        return {
+          id, label, color, stroke: '#1E293B',
+          localPoints: pts.map(([px, py]) => [px - cx, py - cy]),
+          x, y, rotation: 0, scaleX: 1, scaleY: 1,
+          initX: x, initY: y
+        };
+      };
+
+      return [
+        makeRightTri('A', '啡黃色直角三角形', '#C89632', 110, 140),
+        makeRect('B', '鮮黃色長方形', '#F7EC59', 260, 130),
+        makeGreenTri('C', '綠色三角形', '#8DBB93', 155, 340),
+        makeRightTri('D', '紫紅色直角三角形', '#C782A9', 360, 320)
+      ];
+    }
+
+    // 第 2 關（題 9）：4 個相同直角梯形 + 右側方格紙
+    // 方格紙每格 G = 42px
+    // 直角梯形：上底 2G (84px)、下底 3G (126px)、高 2G (84px)，左腰傾斜（水平差 1G）、右腰垂直
+    const LVL2_GRID = 42;
+    const LVL2_ORIGIN = { x: 520, y: 60 }; // 右側方格紙左上角 (8欄 x 8列)
+    function createLevel2Pieces() {
+      const G = LVL2_GRID;
+      // 梯形頂點：(1G, 0), (3G, 0), (3G, 2G), (0, 2G)
+      const rawPts = [[G, 0], [3 * G, 0], [3 * G, 2 * G], [0, 2 * G]];
+      const [cx, cy] = getPolygonCentroid(rawPts);
+      const localPts = rawPts.map(([px, py]) => [px - cx, py - cy]);
+
+      const positions = [
+        { x: 130, y: 145 },
+        { x: 310, y: 145 },
+        { x: 130, y: 315 },
+        { x: 310, y: 315 }
+      ];
+
+      return positions.map((pos, i) => ({
+        id: `T${i + 1}`,
+        label: `梯形 ${i + 1}`,
+        color: '#EBD3BF',
+        stroke: '#1E293B',
+        localPoints: localPts,
+        x: pos.x,
+        y: pos.y,
+        rotation: 0,
+        scaleX: 1,
+        scaleY: 1,
+        initX: pos.x,
+        initY: pos.y
+      }));
+    }
+
+    // 第 3 關（題 11）：七巧板挑戰
+    // 設標準七巧板正方形邊長 L = 180px
+    // 则：
+    // 大三角形 A, B：腰長 L / sqrt(2) = 127.28px，斜邊 L = 180px
+    // 小三角形 E, G：腰長 L / (2*sqrt(2)) = 63.64px，斜邊 L/2 = 90px
+    // 正方形 F：邊長 L / (2*sqrt(2)) = 63.64px
+    // 中三角形 D：腰長 L/2 = 90px，斜邊 L / sqrt(2) = 127.28px
+    // 平行四邊形 C：底 L/2 = 90px，高 L/4 = 45px，斜邊 L / (2*sqrt(2)) = 63.64px
+    const TANG_L = 180;
+    const TANG_S = TANG_L / (2 * Math.SQRT2); // 小三角形直角邊長 ≈ 63.64px
+    // 圖二平行四邊形參考座標：
+    // 設 A 的直角頂點（右上角）在 (580, 120)
+    // A 的三個頂點：右上(580, 120), 左上(580 - 2S, 120), 右下(580, 120 + 2S)
+    // G 放在 A 右上方：直角頂點(580, 120 + S), 上頂點(580, 120), 右下頂點(580 + S, 120 + S)
+    // 下方灰色陰影區（直角梯形）四頂點：
+    // 左上(580, 120 + S), 右上(580 + S, 120 + S), 右下(580 + 2S, 120 + 2S), 左下(580, 120 + 2S)
+    const LVL3_REF = { x: 580, y: 120 };
+
+    function createLevel3Pieces() {
+      const S = TANG_S; // 63.64
+      const makePiece = (id, label, color, rawPts, x, y, locked = false) => {
+        const [cx, cy] = getPolygonCentroid(rawPts);
+        return {
+          id, label, color, stroke: '#1E293B',
+          localPoints: rawPts.map(([px, py]) => [px - cx, py - cy]),
+          x: locked ? cx : x,
+          y: locked ? cy : y,
+          rotation: 0,
+          scaleX: 1,
+          scaleY: 1,
+          initX: x,
+          initY: y,
+          locked
+        };
+      };
+
+      // 圖二已鎖定的 A 和 G（作為參考基準，學生不可移走，但清楚標示）
+      const rx = LVL3_REF.x, ry = LVL3_REF.y;
+      const lockedA = makePiece('A_ref', 'A', '#C85A53', [
+        [rx, ry], [rx - 2 * S, ry], [rx, ry + 2 * S]
+      ], 0, 0, true);
+
+      const lockedG = makePiece('G_ref', 'G', '#B5D192', [
+        [rx, ry], [rx + S, ry + S], [rx, ry + S]
+      ], 0, 0, true);
+
+      // 右側提供可自由操作的四塊候選拼圖：C, D, E, F
+      // 1. C（平行四邊形）：底 2S? 不，七巧板 C 的長邊 = 2S? 檢查七巧板比例：
+      // 標準七巧板正方形邊長 L = 2*sqrt(2)*S。
+      // C 的底邊為 L/2 = sqrt(2)*S，高為 S/sqrt(2)，斜邊為 S！
+      // 更直觀的座標系（以 S 為單位網格旋轉45度）：
+      // 在圖二的平行四邊形座標系中，水平與垂直方向恰好是「小三角形的直角邊方向 (S)」！
+      // 讓我們驗證：
+      // - E（小三角形）：直角邊長 S, S，斜邊 sqrt(2)*S。完全貼合網格 S！
+      // - F（正方形）：邊長 S, S。完全貼合網格 S！
+      // - D（中三角形）：直角邊長 sqrt(2)*S, sqrt(2)*S，斜邊 2S！
+      //   當 D 的斜邊 (2S) 放在陰影區下底 (2S) 時，兩條直角邊 (sqrt(2)*S) 向上形成等腰直角三角形，頂點在 (rx + S, ry + S)，正好是陰影區右上頂點！剩下左邊恰好是一個腰長為 S 的小三角形 E！
+      // - C（平行四邊形）：兩邊長分別為 S 和 sqrt(2)*S，夾角 45°/135°！
+      //   當 C 的長邊 (sqrt(2)*S) 貼合陰影區右斜邊，短邊 (S) 貼合上底 (S) 或下底時，另一側斜邊平行，剩下左邊恰好是一個小三角形 E！
+      const C_pts = [[0, 0], [S, 0], [2 * S, S], [S, S]]; // 水平底 S，高 S，斜邊 sqrt(2)S -> 面積 S^2 (即 1 單位正方形面積 = 2 個小三角形！)
+      const D_pts = [[0, 0], [2 * S, 0], [S, -S]]; // 斜邊 2S，高 S -> 面積 S^2！
+      const E_pts = [[0, 0], [S, 0], [0, -S]]; // 直角邊 S, S -> 面積 0.5 S^2！
+      const F_pts = [[0, 0], [S, 0], [S, S], [0, S]]; // 邊長 S, S -> 面積 S^2！
+
+      return [
+        lockedA,
+        lockedG,
+        makePiece('C', 'C 平行四邊形', '#89BCE3', C_pts, 835, 110, false),
+        makePiece('D', 'D 中三角形', '#DF9553', D_pts, 855, 225, false),
+        makePiece('E', 'E 小三角形', '#C4649A', E_pts, 835, 325, false),
+        makePiece('F', 'F 正方形', '#9D7EB3', F_pts, 855, 415, false)
+      ];
+    }
+
+    // --- 關卡資料配置 ---
+    const LEVELS_CONFIG = {
+      1: {
+        badge: '題目 8',
+        subtitle: '動手拼一拼，再圈出正確的 3 個圖形！',
+        text: '智明選取了以上的其中三個圖形，拼砌出一個平行四邊形。把智明選取的圖形圈出來。',
+        rotStep: 90,
+        hints: [
+          '思考方向：平行四邊形的兩組對邊長度要相等，而且互相平行。看看哪兩個三角形一模一樣（全等）？',
+          '拼砌秘訣：把「啡黃色直角三角形」和「紫紅色直角三角形」分別貼在「鮮黃色長方形」的左右兩邊（一個尖角向上，一個尖角向下），就能拼出一個大平行四邊形！'
+        ],
+        explanation: '啡黃色直角三角形和紫紅色直角三角形的大小和形狀完全相同（全等）。把它們分別拼在鮮黃色長方形的左右兩側（一正一倒），上下兩條邊就會互相平行且長度相等，左右兩條斜邊也互相平行且相等，組成一個標準的平行四邊形！而綠色三角形的底邊太長，無法與其他圖形對齊。'
+      },
+      2: {
+        badge: '題目 9',
+        subtitle: '拖拉梯形到右側方格紙，拼出 1 個大平行四邊形！',
+        text: '用以下 4 個大小和形狀相同的梯形，在方格紙上拼砌出 1 個平行四邊形。',
+        rotStep: 90,
+        hints: [
+          '思考方向：每個直角梯形都有一條斜邊和一條垂直邊。如果把兩個梯形「一正一倒」（旋轉 180° 或左右反轉）拼在一起，會變成什麼圖形？',
+          '拼砌秘訣：試試把兩個梯形拼成一個長方形（或較長的平行四邊形），再把另外兩個梯形用同樣方法拼好並接在一起，注意 4 個梯形都要用上且不能重疊！'
+        ],
+        explanation: '把其中 2 個相同的直角梯形「一正一倒」（旋轉 180°）拼合，可以組成一個長 5 格、闊 2 格的長方形（長方形也是特殊的平行四邊形），或拼成一個底 5 格、高 2 格的平行四邊形；再把 4 個梯形全部拼合（例如排成 4 格高或 10 格長），兩組對邊都互相平行且相等，就成為一個大平行四邊形！'
+      },
+      3: {
+        badge: '題目 11',
+        subtitle: '從右側選出兩塊拼圖，旋轉或反轉後填滿灰色陰影區！',
+        text: '俊明從圖一的七巧板選出四塊拼圖拼砌出圖二的平行四邊形。陰影部分可以由其餘哪兩塊拼圖拼砌而成？（只須寫出代表拼圖的字母作為答案）',
+        rotStep: 45,
+        hints: [
+          '思考方向：觀察灰色陰影區的形狀，它是一個直角梯形。左上方有一個垂直的直角，右下角有一個 45° 的尖角，哪一塊小三角形最貼合角落？',
+          '拼砌秘訣：先用「E（小三角形）」填補左上角或左下角，你會發現剩下的空位正好可以放入「D（中三角形）」、「F（正方形）」或「C（平行四邊形，需反轉）」！'
+        ],
+        explanation: '圖二的灰色陰影部分是一個直角梯形，它的面積剛好等於 3 塊小三角形（E）。因為 E 佔 1 份，而 D（中三角形）、F（正方形）和 C（平行四邊形）的面積都剛好等於 2 份，所以只要用「E」搭配「D」、「F」或「C」的其中任何一塊（共三種拼法：D 和 E、F 和 E、C 和 E），都能完美拼出陰影部分！'
+      }
+    };
+
+    // --- 初始化與關卡切換 ---
+    function switchLevel(lvl) {
+      state.currentLevel = lvl;
+      state.selectedPieceId = null;
+      state.hintStep = 0;
+      hideHint();
+
+      // 更新導航按鈕樣式
+      [1, 2, 3].forEach(n => {
+        const btn = document.getElementById(`nav-lvl-${n}`);
+        if (n === lvl) {
+          btn.className = 'lvl-tab px-3 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-1.5 border-2 transition-all bg-amber-500 text-white border-amber-600 shadow';
+        } else {
+          btn.className = 'lvl-tab px-3 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-1.5 border-2 transition-all bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100';
+        }
+      });
+
+      const cfg = LEVELS_CONFIG[lvl];
+      document.getElementById('q-badge').textContent = cfg.badge;
+      document.getElementById('q-subtitle').textContent = cfg.subtitle;
+      document.getElementById('q-text').textContent = cfg.text;
+      document.getElementById('lbl-rot-left').textContent = `向左轉 ${cfg.rotStep}°`;
+      document.getElementById('lbl-rot-right').textContent = `向右轉 ${cfg.rotStep}°`;
+
+      if (lvl === 1) {
+        state.pieces = createLevel1Pieces();
+        state.lvl1SelectedChoices.clear();
+      } else if (lvl === 2) {
+        state.pieces = createLevel2Pieces();
+      } else if (lvl === 3) {
+        state.pieces = createLevel3Pieces();
+      }
+
+      updateToolbarState();
+      renderWorkspace();
+      renderAnswerPanel();
+    }
+
+    function resetCurrentLevel() {
+      playSound('rotate');
+      switchLevel(state.currentLevel);
+      showToast('🔄', '已重設本關所有圖形位置！');
+    }
+
+    // --- 提示系統 ---
+    function showHint() {
+      const cfg = LEVELS_CONFIG[state.currentLevel];
+      const banner = document.getElementById('hint-banner');
+      const title = document.getElementById('hint-title');
+      const content = document.getElementById('hint-content');
+
+      banner.classList.remove('hidden');
+      if (state.hintStep === 0) {
+        title.textContent = '💡 提示 1（思考方向）';
+        content.textContent = cfg.hints[0];
+        state.hintStep = 1;
+      } else {
+        title.textContent = '🌟 提示 2（拼砌秘訣與參考輪廓）';
+        content.textContent = cfg.hints[1];
+        state.hintStep = 2;
+        renderWorkspace(); // 顯示參考虛線輪廓
+      }
+      playSound('snap');
+    }
+
+    function hideHint() {
+      document.getElementById('hint-banner').classList.add('hidden');
+    }
+
+    // --- 工具列控制 ---
+    function updateToolbarState() {
+      const piece = state.pieces.find(p => p.id === state.selectedPieceId && !p.locked);
+      const indicator = document.getElementById('selected-indicator');
+      const btns = ['btn-rot-left', 'btn-rot-right', 'btn-rot-180', 'btn-flip-h', 'btn-flip-v'];
+
+      if (piece) {
+        indicator.innerHTML = `✨ 已選取：<span class="text-blue-700 underline">${piece.label}</span>`;
+        indicator.className = 'px-3 py-1.5 rounded-xl bg-blue-100 text-blue-900 font-bold text-xs sm:text-sm border-2 border-blue-400';
+        btns.forEach(id => document.getElementById(id).disabled = false);
+      } else {
+        indicator.textContent = '👆 請先點選一個圖形';
+        indicator.className = 'px-3 py-1.5 rounded-xl bg-sky-50 text-sky-800 font-bold text-xs sm:text-sm border border-sky-200';
+        btns.forEach(id => document.getElementById(id).disabled = true);
+      }
+    }
+
+    function transformSelected(action, value = 0) {
+      const piece = state.pieces.find(p => p.id === state.selectedPieceId && !p.locked);
+      if (!piece) return;
+
+      if (action === 'rotate') {
+        const step = value === 180 ? 180 : (value < 0 ? -LEVELS_CONFIG[state.currentLevel].rotStep : LEVELS_CONFIG[state.currentLevel].rotStep);
+        piece.rotation = (piece.rotation + step + 360) % 360;
+      } else if (action === 'flipH') {
+        piece.scaleX *= -1;
+      } else if (action === 'flipV') {
+        piece.scaleY *= -1;
+      }
+
+      playSound('rotate');
+      if (state.snapEnabled) {
+        applyMagneticSnap(piece, false);
+      }
+      renderWorkspace();
+      checkAutoProgress();
+    }
+
+    // --- SVG 畫布渲染 ---
+    function renderWorkspace() {
+      const svg = document.getElementById('workspace-svg');
+      svg.innerHTML = '';
+
+      // 1. 繪製關卡專屬背景與參考區
+      if (state.currentLevel === 1) {
+        renderLevel1Background(svg);
+      } else if (state.currentLevel === 2) {
+        renderLevel2Background(svg);
+      } else if (state.currentLevel === 3) {
+        renderLevel3Background(svg);
+      }
+
+      // 2. 繪製所有圖形（被選取的圖形排在最上層，但鎖定底圖在最下層）
+      const sortedPieces = [...state.pieces].sort((a, b) => {
+        if (a.locked && !b.locked) return -1;
+        if (!a.locked && b.locked) return 1;
+        if (a.id === state.selectedPieceId) return 1;
+        if (b.id === state.selectedPieceId) return -1;
+        return 0;
+      });
+
+      sortedPieces.forEach(piece => {
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('data-id', piece.id);
+        g.classList.add('piece-group');
+        if (piece.id === state.selectedPieceId && !piece.locked) {
+          g.classList.add('piece-selected');
+        }
+        if (piece.locked) {
+          g.style.cursor = 'default';
+        }
+
+        const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+        const verts = getTransformedVertices(piece);
+        poly.setAttribute('points', verts.map(v => v.join(',')).join(' '));
+        poly.setAttribute('fill', piece.color);
+        poly.setAttribute('stroke', piece.stroke || '#1E293B');
+        poly.setAttribute('stroke-width', '2.2');
+        poly.setAttribute('stroke-linejoin', 'round');
+        g.appendChild(poly);
+
+        // 若是第 3 關，在七巧板塊中央加上英文字母標示
+        if (state.currentLevel === 3) {
+          const [cx, cy] = getPolygonCentroid(verts);
+          const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          txt.setAttribute('x', cx);
+          txt.setAttribute('y', cy + 6);
+          txt.setAttribute('text-anchor', 'middle');
+          txt.setAttribute('font-size', '20');
+          txt.setAttribute('font-weight', '900');
+          txt.setAttribute('fill', '#1E293B');
+          txt.setAttribute('pointer-events', 'none');
+          txt.textContent = piece.id.replace('_ref', '');
+          g.appendChild(txt);
+        }
+
+        // 綁定互動事件（僅非鎖定圖形）
+        if (!piece.locked) {
+          g.addEventListener('pointerdown', (e) => handlePiecePointerDown(e, piece));
+          g.addEventListener('dblclick', (e) => {
+            e.stopPropagation();
+            state.selectedPieceId = piece.id;
+            updateToolbarState();
+            transformSelected('rotate', 1);
+          });
+        }
+
+        svg.appendChild(g);
+      });
+    }
+
+    // 第 1 關背景：左側備選圖形區 + 右側平行四邊形拼圖台
+    function renderLevel1Background(svg) {
+      const bg = `
+        <rect x="16" y="16" width="430" height="448" rx="18" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2" />
+        <text x="36" y="46" font-size="16" font-weight="800" fill="#475569">📦 備選圖形區（拖拉到右邊試拼）</text>
+
+        <rect x="468" y="16" width="516" height="448" rx="18" fill="#FFFBEB" stroke="#FCD34D" stroke-width="2.5" stroke-dasharray="8 6" />
+        <text x="490" y="46" font-size="16" font-weight="800" fill="#B45309">🧩 平行四邊形拼圖區</text>
+        <text x="490" y="70" font-size="13" font-weight="600" fill="#D97706">提示：選出其中 3 個圖形，拼出一個平行四邊形！</text>
+      `;
+      svg.insertAdjacentHTML('beforeend', bg);
+
+      // 若開啟提示 2，顯示參考虛線輪廓（平行四邊形：頂點 (620,168), (836,168), (728,312), (512,312)）
+      if (state.hintStep >= 2) {
+        const hintOutline = `
+          <polygon points="620,168 836,168 728,312 512,312" fill="rgba(245, 158, 11, 0.08)" stroke="#F59E0B" stroke-width="2.5" stroke-dasharray="6 5" />
+          <line x1="620" y1="168" x2="620" y2="312" stroke="#F59E0B" stroke-width="1.5" stroke-dasharray="4 4" />
+          <line x1="728" y1="168" x2="728" y2="312" stroke="#F59E0B" stroke-width="1.5" stroke-dasharray="4 4" />
+        `;
+        svg.insertAdjacentHTML('beforeend', hintOutline);
+      }
+    }
+
+    // 第 2 關背景：左側梯形存放區 + 右側方格紙
+    function renderLevel2Background(svg) {
+      const G = LVL2_GRID;
+      const ox = LVL2_ORIGIN.x;
+      const oy = LVL2_ORIGIN.y;
+      const cols = 10;
+      const rows = 9;
+
+      let gridLines = '';
+      for (let c = 0; c <= cols; c++) {
+        const x = ox + c * G;
+        gridLines += `<line x1="${x}" y1="${oy}" x2="${x}" y2="${oy + rows * G}" stroke="#BFDBFE" stroke-width="1.5" />`;
+      }
+      for (let r = 0; r <= rows; r++) {
+        const y = oy + r * G;
+        gridLines += `<line x1="${ox}" y1="${y}" x2="${ox + cols * G}" y2="${y}" stroke="#BFDBFE" stroke-width="1.5" />`;
+      }
+
+      const bg = `
+        <rect x="16" y="16" width="460" height="448" rx="18" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2" />
+        <text x="36" y="46" font-size="16" font-weight="800" fill="#475569">📦 4 個相同的直角梯形</text>
+
+        <rect x="494" y="16" width="490" height="448" rx="18" fill="#FFFFFF" stroke="#93C5FD" stroke-width="2.5" />
+        <text x="520" y="44" font-size="16" font-weight="800" fill="#1D4ED8">📐 方格紙拼圖區（支援方格磁吸）</text>
+        ${gridLines}
+      `;
+      svg.insertAdjacentHTML('beforeend', bg);
+
+      // 提示 2：顯示一種參考拼法輪廓（底 5 格、高 4 格的平行四邊形）
+      if (state.hintStep >= 2) {
+        const hx = ox + 2 * G;
+        const hy = oy + 2 * G;
+        const hintPoly = `
+          <polygon points="${hx + 2 * G},${hy} ${hx + 7 * G},${hy} ${hx + 5 * G},${hy + 4 * G} ${hx},${hy + 4 * G}"
+            fill="rgba(59, 130, 246, 0.08)" stroke="#2563EB" stroke-width="2.5" stroke-dasharray="6 5" />
+        `;
+        svg.insertAdjacentHTML('beforeend', hintPoly);
+      }
+    }
+
+    // 第 3 關背景：圖一（完整七巧板參考）+ 圖二（平行四邊形 + 灰色陰影目標區）+ 右側備選區
+    function renderLevel3Background(svg) {
+      const S = TANG_S;
+      const rx = LVL3_REF.x;
+      const ry = LVL3_REF.y;
+
+      // 灰色陰影區四頂點
+      const shadowPts = [
+        [rx, ry + S],
+        [rx + S, ry + S],
+        [rx + 2 * S, ry + 2 * S],
+        [rx, ry + 2 * S]
+      ].map(p => p.join(',')).join(' ');
+
+      // 左側「圖一：完整七巧板」靜態示意圖 (中心約 x=185, y=220, 邊長 L=180)
+      const t1x = 95, t1y = 120, L = TANG_L;
+      const fig1 = `
+        <rect x="16" y="16" width="335" height="448" rx="18" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2" />
+        <text x="183" y="48" text-anchor="middle" font-size="17" font-weight="900" fill="#334155">圖一：七巧板（7 塊）</text>
+
+        <!-- A 大三角形 (左) -->
+        <polygon points="${t1x},${t1y} ${t1x + L / 2},${t1y + L / 2} ${t1x},${t1y + L}" fill="#C85A53" stroke="#1E293B" stroke-width="2" />
+        <text x="${t1x + 36}" y="${t1y + L / 2 + 6}" text-anchor="middle" font-size="18" font-weight="900" fill="#1E293B">A</text>
+
+        <!-- B 大三角形 (上) -->
+        <polygon points="${t1x},${t1y} ${t1x + L},${t1y} ${t1x + L / 2},${t1y + L / 2}" fill="#E6C85C" stroke="#1E293B" stroke-width="2" />
+        <text x="${t1x + L / 2}" y="${t1y + 42}" text-anchor="middle" font-size="18" font-weight="900" fill="#1E293B">B</text>
+
+        <!-- C 平行四邊形 (右上) -->
+        <polygon points="${t1x + L},${t1y} ${t1x + L},${t1y + L / 2} ${t1x + 0.75 * L},${t1y + 0.75 * L} ${t1x + 0.75 * L},${t1y + 0.25 * L}" fill="#89BCE3" stroke="#1E293B" stroke-width="2" />
+        <text x="${t1x + 0.875 * L}" y="${t1y + 0.42 * L}" text-anchor="middle" font-size="17" font-weight="900" fill="#1E293B">C</text>
+
+        <!-- G 小三角形 (中右) -->
+        <polygon points="${t1x + L / 2},${t1y + L / 2} ${t1x + 0.75 * L},${t1y + 0.25 * L} ${t1x + 0.75 * L},${t1y + 0.75 * L}" fill="#B5D192" stroke="#1E293B" stroke-width="2" />
+        <text x="${t1x + 0.66 * L}" y="${t1y + 0.53 * L}" text-anchor="middle" font-size="16" font-weight="900" fill="#1E293B">G</text>
+
+        <!-- F 正方形 (中下) -->
+        <polygon points="${t1x + L / 2},${t1y + L / 2} ${t1x + 0.75 * L},${t1y + 0.75 * L} ${t1x + L / 2},${t1y + L} ${t1x + 0.25 * L},${t1y + 0.75 * L}" fill="#9D7EB3" stroke="#1E293B" stroke-width="2" />
+        <text x="${t1x + L / 2}" y="${t1y + 0.78 * L}" text-anchor="middle" font-size="17" font-weight="900" fill="#1E293B">F</text>
+
+        <!-- E 小三角形 (左下) -->
+        <polygon points="${t1x},${t1y + L} ${t1x + 0.25 * L},${t1y + 0.75 * L} ${t1x + L / 2},${t1y + L}" fill="#C4649A" stroke="#1E293B" stroke-width="2" />
+        <text x="${t1x + 0.25 * L}" y="${t1y + 0.94 * L}" text-anchor="middle" font-size="16" font-weight="900" fill="#1E293B">E</text>
+
+        <!-- D 中三角形 (右下) -->
+        <polygon points="${t1x + L / 2},${t1y + L} ${t1x + L},${t1y + L / 2} ${t1x + L},${t1y + L}" fill="#DF9553" stroke="#1E293B" stroke-width="2" />
+        <text x="${t1x + 0.82 * L}" y="${t1y + 0.87 * L}" text-anchor="middle" font-size="18" font-weight="900" fill="#1E293B">D</text>
+
+        <text x="183" y="340" text-anchor="middle" font-size="14" font-weight="700" fill="#64748B">觀察各塊拼圖的大小關係：</text>
+        <text x="183" y="365" text-anchor="middle" font-size="13" font-weight="600" fill="#475569">• E 和 G 是最小的全等三角形</text>
+        <text x="183" y="388" text-anchor="middle" font-size="13" font-weight="600" fill="#475569">• C、D、F 的面積都等於 2 個 E</text>
+      `;
+
+      // 中央「圖二：拼圖目標區」
+      const fig2 = `
+        <rect x="366" y="16" width="385" height="448" rx="18" fill="#FFFBEB" stroke="#FCD34D" stroke-width="2.5" />
+        <text x="558" y="48" text-anchor="middle" font-size="17" font-weight="900" fill="#B45309">圖二：平行四邊形拼圖區</text>
+        <text x="558" y="72" text-anchor="middle" font-size="13" font-weight="700" fill="#D97706">請把右側兩塊拼圖拖入灰色陰影區填滿！</text>
+
+        <!-- 灰色陰影目標區 -->
+        <polygon id="lvl3-target-zone" points="${shadowPts}" fill="#E2E8F0" stroke="#475569" stroke-width="2.5" stroke-dasharray="7 5" />
+        <text x="${rx + S * 0.72}" y="${ry + S * 1.62}" text-anchor="middle" font-size="14" font-weight="800" fill="#64748B" pointer-events="none">陰影部分</text>
+      `;
+
+      // 右側「備選拼圖區」
+      const fig3 = `
+        <rect x="766" y="16" width="218" height="448" rx="18" fill="#F0F9FF" stroke="#BAE6FD" stroke-width="2" />
+        <text x="875" y="46" text-anchor="middle" font-size="15" font-weight="900" fill="#0369A1">🧩 候選拼圖</text>
+      `;
+
+      svg.insertAdjacentHTML('beforeend', fig1 + fig2 + fig3);
+
+      // 提示 2：在陰影區內顯示分割輔助線（例如分成 E + F 或 E + D）
+      if (state.hintStep >= 2) {
+        const hintLine = `
+          <line x1="${rx + S}" y1="${ry + S}" x2="${rx + S}" y2="${ry + 2 * S}" stroke="#2563EB" stroke-width="2" stroke-dasharray="5 4" />
+          <text x="${rx + S * 0.5}" y="${ry + S * 1.5}" text-anchor="middle" font-size="12" font-weight="800" fill="#2563EB">1格正方形</text>
+          <text x="${rx + S * 1.35}" y="${ry + S * 1.8}" text-anchor="middle" font-size="12" font-weight="800" fill="#2563EB">1個小三角形</text>
+        `;
+        svg.insertAdjacentHTML('beforeend', hintLine);
+      }
+    }
+
+    // --- 拖拉與智能磁吸邏輯 ---
+    function getSVGPoint(clientX, clientY) {
+      const svg = document.getElementById('workspace-svg');
+      const pt = svg.createSVGPoint();
+      pt.x = clientX;
+      pt.y = clientY;
+      return pt.matrixTransform(svg.getScreenCTM().inverse());
+    }
+
+    function handlePiecePointerDown(e, piece) {
+      e.preventDefault();
+      e.stopPropagation();
+      initAudio();
+
+      state.selectedPieceId = piece.id;
+      updateToolbarState();
+
+      const svgPt = getSVGPoint(e.clientX, e.clientY);
+      state.dragging = {
+        piece,
+        offsetX: svgPt.x - piece.x,
+        offsetY: svgPt.y - piece.y
+      };
+
+      renderWorkspace();
+    }
+
+    window.addEventListener('pointermove', (e) => {
+      if (!state.dragging) return;
+      e.preventDefault();
+      const { piece, offsetX, offsetY } = state.dragging;
+      const svgPt = getSVGPoint(e.clientX, e.clientY);
+
+      piece.x = Math.max(30, Math.min(970, svgPt.x - offsetX));
+      piece.y = Math.max(30, Math.min(450, svgPt.y - offsetY));
+
+      if (state.snapEnabled) {
+        applyMagneticSnap(piece, false);
+      }
+      renderWorkspace();
+    }, { passive: false });
+
+    window.addEventListener('pointerup', () => {
+      if (!state.dragging) return;
+      const { piece } = state.dragging;
+      state.dragging = null;
+
+      if (state.snapEnabled) {
+        const snapped = applyMagneticSnap(piece, true);
+        if (snapped) {
+          playSound('snap');
+          const el = document.querySelector(`[data-id="${piece.id}"]`);
+          if (el) {
+            el.classList.remove('snap-flash');
+            void el.offsetWidth;
+            el.classList.add('snap-flash');
+          }
+        }
+      }
+      renderWorkspace();
+      checkAutoProgress();
+    });
+
+    /**
+     * 智能磁吸演算法：
+     * 1. 頂點對頂點磁吸（與其他圖形頂點或目標框頂點距離 < 閾值時自動吸附）
+     * 2. 第 2 關專屬方格點磁吸（當圖形進入方格紙區域時，頂點自動對齊方格交叉點）
+     */
+    function applyMagneticSnap(piece, isRelease) {
+      const threshold = isRelease ? 22 : 14;
+      const myVerts = getTransformedVertices(piece);
+      let bestDx = 0, bestDy = 0, minDist = threshold;
+      let snapped = false;
+
+      // 收集所有目標吸附點
+      const targetPoints = [];
+
+      // 其他圖形的頂點
+      state.pieces.forEach(other => {
+        if (other.id === piece.id) return;
+        const oVerts = getTransformedVertices(other);
+        oVerts.forEach(v => targetPoints.push(v));
+      });
+
+      // 關卡專屬目標點
+      if (state.currentLevel === 1) {
+        // 平行四邊形目標框關鍵頂點
+        targetPoints.push([620, 168], [836, 168], [728, 312], [512, 312], [620, 312], [728, 168]);
+      } else if (state.currentLevel === 2) {
+        // 右側方格紙所有交叉點
+        const G = LVL2_GRID;
+        const ox = LVL2_ORIGIN.x;
+        const oy = LVL2_ORIGIN.y;
+        if (piece.x > ox - 40) {
+          for (let c = 0; c <= 10; c++) {
+            for (let r = 0; r <= 9; r++) {
+              targetPoints.push([ox + c * G, oy + r * G]);
+            }
+          }
+        }
+      } else if (state.currentLevel === 3) {
+        // 圖二陰影區關鍵頂點
+        const S = TANG_S;
+        const rx = LVL3_REF.x;
+        const ry = LVL3_REF.y;
+        targetPoints.push(
+          [rx, ry + S],
+          [rx + S, ry + S],
+          [rx + 2 * S, ry + 2 * S],
+          [rx, ry + 2 * S],
+          [rx + S, ry + 2 * S]
+        );
+      }
+
+      // 尋找最近吸附向量
+      for (const [mx, my] of myVerts) {
+        for (const [tx, ty] of targetPoints) {
+          const dist = Math.hypot(tx - mx, ty - my);
+          if (dist < minDist) {
+            minDist = dist;
+            bestDx = tx - mx;
+            bestDy = ty - my;
+            snapped = true;
+          }
+        }
+      }
+
+      if (snapped) {
+        piece.x += bestDx;
+        piece.y += bestDy;
+      }
+      return snapped;
+    }
+
+    // --- 幾何自動偵測與過關判定 ---
+
+    // 計算外包凸包 (Monotone Chain)
+    function convexHull(points) {
+      const pts = [...points].sort((a, b) => a[0] === b[0] ? a[1] - b[1] : a[0] - b[0]);
+      if (pts.length <= 3) return pts;
+      const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+      const lower = [];
+      for (const p of pts) {
+        while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 1e-3) {
+          lower.pop();
+        }
+        lower.push(p);
+      }
+      const upper = [];
+      for (let i = pts.length - 1; i >= 0; i--) {
+        const p = pts[i];
+        while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 1e-3) {
+          upper.pop();
+        }
+        upper.push(p);
+      }
+      upper.pop();
+      lower.pop();
+      return lower.concat(upper);
+    }
+
+    // 去除共線中間頂點，提取多邊形真實角點
+    function simplifyPolygon(hull) {
+      if (hull.length <= 3) return hull;
+      const res = [];
+      const n = hull.length;
+      for (let i = 0; i < n; i++) {
+        const prev = hull[(i - 1 + n) % n];
+        const curr = hull[i];
+        const next = hull[(i + 1) % n];
+        const v1 = [curr[0] - prev[0], curr[1] - prev[1]];
+        const v2 = [next[0] - curr[0], next[1] - curr[1]];
+        const cross = Math.abs(v1[0] * v2[1] - v1[1] * v2[0]);
+        const lenProd = Math.hypot(v1[0], v1[1]) * Math.hypot(v2[0], v2[1]);
+        // 若 sin(夾角) > 0.08 視為真正轉角
+        if (lenProd > 1 && cross / lenProd > 0.08) {
+          res.push(curr);
+        }
+      }
+      return res;
+    }
+
+    // 判斷四邊形是否為平行四邊形（兩組對邊向量相等）
+    function isParallelogram(corners) {
+      if (corners.length !== 4) return false;
+      const [p0, p1, p2, p3] = corners;
+      // 檢查 p0->p1 與 p3->p2 是否平行且等長
+      const v01 = [p1[0] - p0[0], p1[1] - p0[1]];
+      const v32 = [p2[0] - p3[0], p2[1] - p3[1]];
+      const diff1 = Math.hypot(v01[0] - v32[0], v01[1] - v32[1]);
+
+      const v12 = [p2[0] - p1[0], p2[1] - p1[1]];
+      const v03 = [p3[0] - p0[0], p3[1] - p0[1]];
+      const diff2 = Math.hypot(v12[0] - v03[0], v12[1] - v03[1]);
+
+      return diff1 < 14 && diff2 < 14;
+    }
+
+    // 通用多塊拼圖組成平行四邊形驗證器：
+    // 條件：1) 彼此無重疊；2) 所有塊面積總和 ≈ 外包凸包面積（無空隙）；3) 簡化後凸包為 4 角平行四邊形
+    function checkPiecesFormParallelogram(targetPieces) {
+      if (targetPieces.length < 2) return false;
+      const polys = targetPieces.map(p => getTransformedVertices(p));
+
+      // 1. 檢查兩兩無重疊
+      for (let i = 0; i < polys.length; i++) {
+        for (let j = i + 1; j < polys.length; j++) {
+          if (polygonsOverlap(polys[i], polys[j])) return false;
+        }
+      }
+
+      // 2. 面積守恆（無空隙）
+      const sumArea = polys.reduce((acc, poly) => acc + polygonArea(poly), 0);
+      const allPts = polys.flat();
+      const hull = convexHull(allPts);
+      const hullArea = polygonArea(hull);
+      if (Math.abs(sumArea - hullArea) > sumArea * 0.06) return false;
+
+      // 3. 外輪廓必須是平行四邊形
+      const corners = simplifyPolygon(hull);
+      return isParallelogram(corners);
+    }
+
+    // 每次拖拉或旋轉後自動檢查進度
+    function checkAutoProgress() {
+      if (state.currentLevel === 1) {
+        // 檢查右側拼圖區內的圖形（x > 460）
+        const inZone = state.pieces.filter(p => p.x > 460);
+        if (inZone.length === 3 && checkPiecesFormParallelogram(inZone)) {
+          const statusEl = document.getElementById('lvl1-puzzle-status');
+          if (statusEl) {
+            statusEl.innerHTML = '🎉 <span class="text-emerald-700 font-black">太厲害了！你已在右邊拼出平行四邊形！現在請在下方圈出這 3 個圖形並按「提交檢查」。</span>';
+            statusEl.className = 'p-3 rounded-xl bg-emerald-50 border-2 border-emerald-400 text-sm mb-3';
+          }
+          // 自動幫學生預選拼出來的 3 個圖形，方便確認
+          if (state.lvl1SelectedChoices.size === 0) {
+            inZone.forEach(p => state.lvl1SelectedChoices.add(p.id));
+            renderAnswerPanel();
+          }
+        }
+      } else if (state.currentLevel === 2) {
+        // 檢查 4 個梯形是否全部在右側方格紙（x > 490）並組成平行四邊形
+        const inGrid = state.pieces.filter(p => p.x > 490);
+        if (inGrid.length === 4 && checkPiecesFormParallelogram(inGrid)) {
+          completeLevel(2);
+        }
+      } else if (state.currentLevel === 3) {
+        checkLevel3Tangram();
+      }
+    }
+
+    // 第 3 關七巧板陰影區填滿檢測
+    function checkLevel3Tangram() {
+      const S = TANG_S;
+      const rx = LVL3_REF.x;
+      const ry = LVL3_REF.y;
+      const targetPoly = [
+        [rx, ry + S],
+        [rx + S, ry + S],
+        [rx + 2 * S, ry + 2 * S],
+        [rx, ry + 2 * S]
+      ];
+      const targetArea = polygonArea(targetPoly); // 1.5 * S^2
+
+      // 找出質心落在陰影區附近的候選拼圖（C, D, E, F）
+      const candidates = state.pieces.filter(p => !p.locked && p.x > rx - 30 && p.x < rx + 2 * S + 30 && p.y > ry + S - 30 && p.y < ry + 2 * S + 30);
+      if (candidates.length !== 2) return;
+
+      const polys = candidates.map(p => getTransformedVertices(p));
+      // 1. 兩塊無重疊
+      if (polygonsOverlap(polys[0], polys[1])) return;
+
+      // 2. 兩塊面積總和必須等於陰影區面積
+      const sumArea = polygonArea(polys[0]) + polygonArea(polys[1]);
+      if (Math.abs(sumArea - targetArea) > targetArea * 0.08) return;
+
+      // 3. 兩塊的所有頂點必須都在陰影區多邊形內（容許 10px 磁吸誤差）
+      const allVertsInside = polys.flat().every(([vx, vy]) => {
+        // 擴大一點點目標多邊形做容差測試
+        const expanded = [
+          [rx - 10, ry + S - 10],
+          [rx + S + 12, ry + S - 10],
+          [rx + 2 * S + 16, ry + 2 * S + 10],
+          [rx - 10, ry + 2 * S + 10]
+        ];
+        return isPointInPolygon(vx, vy, expanded);
+      });
+
+      if (allVertsInside) {
+        const ids = candidates.map(p => p.id).sort();
+        const comboKey = ids.join('+');
+        state.lvl3FoundCombos.add(comboKey);
+        renderAnswerPanel();
+        showToast('🌟', `成功拼滿陰影部分！你發現了組合：「${ids[0]} 和 ${ids[1]}」`);
+        playSound('snap');
+      }
+    }
+
+    // --- 各關卡底部作答介面渲染與核對 ---
+    function renderAnswerPanel() {
+      const panel = document.getElementById('answer-panel');
+
+      if (state.currentLevel === 1) {
+        const options = [
+          { id: 'A', name: '啡黃色直角三角形', color: '#C89632', svg: '<polygon points="18,8 52,52 18,52" fill="#C89632" stroke="#1E293B" stroke-width="2"/>' },
+          { id: 'B', name: '鮮黃色長方形', color: '#F7EC59', svg: '<rect x="18" y="8" width="32" height="44" fill="#F7EC59" stroke="#1E293B" stroke-width="2"/>' },
+          { id: 'C', name: '綠色三角形', color: '#8DBB93', svg: '<polygon points="6,46 62,46 34,22" fill="#8DBB93" stroke="#1E293B" stroke-width="2"/>' },
+          { id: 'D', name: '紫紅色直角三角形', color: '#C782A9', svg: '<polygon points="18,8 52,52 18,52" fill="#C782A9" stroke="#1E293B" stroke-width="2"/>' }
+        ];
+
+        panel.innerHTML = `
+          <div id="lvl1-puzzle-status" class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm font-bold mb-3">
+            👉 步驟 1：先在上方畫布拖拉、旋轉圖形，把其中 3 個拼成平行四邊形；步驟 2：在下方點擊圈出你選取的 3 個圖形！
+          </div>
+          <div class="flex flex-col md:flex-row items-center justify-between gap-4">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full md:w-auto flex-1">
+              ${options.map(opt => {
+                const isSelected = state.lvl1SelectedChoices.has(opt.id);
+                return `
+                  <button onclick="toggleLvl1Choice('${opt.id}')" class="relative p-2.5 rounded-2xl border-2 transition-all flex flex-col items-center justify-center gap-1 ${isSelected ? 'bg-blue-50 border-blue-500 ring-4 ring-blue-200' : 'bg-white border-slate-200 hover:border-amber-300'}">
+                    ${isSelected ? '<span class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-black flex items-center justify-center">✓</span>' : ''}
+                    <svg width="68" height="58" viewBox="0 0 68 58">${opt.svg}</svg>
+                    <span class="text-xs font-bold text-slate-700 text-center">${opt.name}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+            <button onclick="submitLevel1()" class="w-full md:w-auto px-6 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-base shadow-md shrink-0">
+              ✅ 提交檢查答案
+            </button>
+          </div>
+        `;
+      } else if (state.currentLevel === 2) {
+        panel.innerHTML = `
+          <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div>
+              <p class="font-black text-slate-800 text-sm sm:text-base">🧩 拼圖任務進度：將左邊 4 個直角梯形全部放入右邊方格紙，拼成 1 個平行四邊形！</p>
+              <p class="text-xs sm:text-sm text-slate-600 mt-0.5">小提示：點選梯形後，按上方「旋轉 180°」或「左右反轉」，就能讓斜邊完美互補對齊。拼好後系統會自動過關！</p>
+            </div>
+            <button onclick="manualCheckLevel2()" class="w-full sm:w-auto px-6 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-sm sm:text-base shadow-md shrink-0">
+              🔍 檢查我的拼圖
+            </button>
+          </div>
+        `;
+      } else if (state.currentLevel === 3) {
+        const foundList = Array.from(state.lvl3FoundCombos);
+        panel.innerHTML = `
+          <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+            <div class="space-y-2 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-black text-slate-800 text-sm sm:text-base">✍️ 答案：其餘兩塊拼圖是</span>
+                <select id="lvl3-ans-1" class="px-3 py-2 rounded-xl border-2 border-amber-300 bg-amber-50 font-black text-base text-amber-900">
+                  <option value="">-- 選字母 --</option>
+                  <option value="C">C</option>
+                  <option value="D">D</option>
+                  <option value="E">E</option>
+                  <option value="F">F</option>
+                </select>
+                <span class="font-black text-slate-800 text-base">和</span>
+                <select id="lvl3-ans-2" class="px-3 py-2 rounded-xl border-2 border-amber-300 bg-amber-50 font-black text-base text-amber-900">
+                  <option value="">-- 選字母 --</option>
+                  <option value="C">C</option>
+                  <option value="D">D</option>
+                  <option value="E">E</option>
+                  <option value="F">F</option>
+                </select>
+                <span class="font-black text-slate-800 text-base">。</span>
+              </div>
+              <div class="text-xs sm:text-sm text-slate-600">
+                ${foundList.length > 0
+                  ? `🌟 你已在畫布上親自驗證出拼法：<strong class="text-emerald-700">${foundList.map(c => c.replace('+', ' 和 ')).join('、')}</strong>（共有 3 種正確組合，選出一組填寫即可！）`
+                  : '💡 試試先在上方畫布把候選拼圖拖進「灰色陰影區」拼滿它，系統會自動幫你記錄發現的組合！'}
+              </div>
+            </div>
+            <button onclick="submitLevel3()" class="w-full lg:w-auto px-6 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-base shadow-md shrink-0">
+              ✅ 核對第 3 關答案
+            </button>
+          </div>
+        `;
+      }
+    }
+
+    function toggleLvl1Choice(id) {
+      playSound('snap');
+      if (state.lvl1SelectedChoices.has(id)) {
+        state.lvl1SelectedChoices.delete(id);
+      } else {
+        state.lvl1SelectedChoices.add(id);
+      }
+      renderAnswerPanel();
+    }
+
+    function submitLevel1() {
+      const chosen = Array.from(state.lvl1SelectedChoices).sort();
+      if (chosen.length !== 3) {
+        playSound('error');
+        showToast('⚠️', '題目要求選取「三個」圖形喔！目前你選了 ' + chosen.length + ' 個。');
+        return;
+      }
+      // 正確答案：A, B, D
+      if (chosen.join(',') === 'A,B,D') {
+        completeLevel(1);
+      } else {
+        playSound('error');
+        showToast('🤔', '再想一想！綠色三角形底邊太長了，試試在上方拼圖區用兩個一樣的直角三角形配長方形！');
+      }
+    }
+
+    function manualCheckLevel2() {
+      const inGrid = state.pieces.filter(p => p.x > 490);
+      if (inGrid.length < 4) {
+        playSound('error');
+        showToast('⚠️', `你只放了 ${inGrid.length} 個梯形在方格紙上，請把全部 4 個梯形都放進去！`);
+        return;
+      }
+      if (checkPiecesFormParallelogram(inGrid)) {
+        completeLevel(2);
+      } else {
+        playSound('error');
+        showToast('🤔', '還差一點點！請檢查 4 個梯形之間有沒有重疊或空隙，而且兩組對邊必須互相平行喔！');
+      }
+    }
+
+    function submitLevel3() {
+      const a1 = document.getElementById('lvl3-ans-1').value;
+      const a2 = document.getElementById('lvl3-ans-2').value;
+      if (!a1 || !a2 || a1 === a2) {
+        playSound('error');
+        showToast('⚠️', '請選擇兩塊「不同」的拼圖字母！');
+        return;
+      }
+      const pair = [a1, a2].sort().join('+');
+      const validPairs = ['D+E', 'E+F', 'C+E'];
+      if (validPairs.includes(pair)) {
+        completeLevel(3);
+      } else {
+        playSound('error');
+        showToast('🤔', `${a1} 和 ${a2} 拼起來的大小與陰影部分不符喔！試試在畫布上動手拼拼看！`);
+      }
+    }
+
+    // --- 過關慶祝與解題錦囊彈窗 ---
+    function completeLevel(lvl) {
+      if (!state.completed[lvl]) {
+        state.completed[lvl] = true;
+        const starEl = document.getElementById(`star-${lvl}`);
+        starEl.textContent = '★';
+        starEl.className = 'text-yellow-300 drop-shadow';
+      }
+
+      playSound('win');
+      launchConfetti();
+
+      const cfg = LEVELS_CONFIG[lvl];
+      document.getElementById('modal-title').textContent = `恭喜通過第 ${lvl} 關！`;
+      document.getElementById('modal-subtitle').textContent = `已成功點亮第 ${lvl} 關星星 ★`;
+      document.getElementById('modal-explanation').textContent = cfg.explanation;
+
+      const nextBtn = document.getElementById('modal-next-btn');
+      if (lvl < 3) {
+        nextBtn.textContent = `挑戰第 ${lvl + 1} 關 ➔`;
+        nextBtn.onclick = () => { closeModal(); switchLevel(lvl + 1); };
+      } else {
+        nextBtn.textContent = '🏆 全部過關！回到第 1 關';
+        nextBtn.onclick = () => { closeModal(); switchLevel(1); };
+      }
+
+      const modal = document.getElementById('success-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('success-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function launchConfetti() {
+      const colors = ['#F59E0B', '#10B981', '#3B82F6', '#EC4899', '#8B5CF6'];
+      for (let i = 0; i < 45; i++) {
+        const div = document.createElement('div');
+        div.className = 'confetti-piece rounded-xs';
+        div.style.left = Math.random() * 100 + 'vw';
+        div.style.top = '-15px';
+        div.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+        div.style.animationDelay = (Math.random() * 0.6) + 's';
+        document.body.appendChild(div);
+        setTimeout(() => div.remove(), 3200);
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(icon, msg) {
+      const box = document.getElementById('toast-box');
+      document.getElementById('toast-icon').textContent = icon;
+      document.getElementById('toast-msg').textContent = msg;
+      box.classList.remove('hidden');
+      box.classList.add('flex');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.add('hidden');
+        box.classList.remove('flex');
+      }, 3600);
+    }
+
+    // 啟動預設第 1 關
+    window.addEventListener('DOMContentLoaded', () => {
+      switchLevel(1);
+    });
+  </script>
+</body>
+</html>
